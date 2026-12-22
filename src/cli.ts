@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { AtfSession, DEFAULT_BASE_URL } from "./session.js";
 
@@ -26,5 +27,5 @@ if (!check.ok) {
   log(`[-] still blocked (${check.status})`);
   process.exit(1);
 }
-await session.saveCookies(values.out);
+await writeFile(values.out, session.jar.toNetscape(), "utf8");
 log(`[+] wrote ${values.out}`);

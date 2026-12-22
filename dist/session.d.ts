@@ -22,10 +22,6 @@ export interface AtfSessionOptions {
     apiKey?: string;
     userId?: string;
     jar?: CookieJar;
-    /** Seed the jar from a Netscape file. */
-    cookieFile?: string;
-    /** Rewrite this file after each successful unlock. */
-    persistTo?: string;
     /** Wait the page's 5s countdown before submitting; the server answers 401 without it. Default true. */
     waitForDelay?: boolean;
     unavailableRetries?: number;
@@ -39,13 +35,8 @@ export declare class AtfSession {
     readonly userAgent: string;
     readonly jar: CookieJar;
     constructor(options?: AtfSessionOptions);
-    /** Constructs a session, reusing an existing jar file when present. */
-    static open(options: AtfSessionOptions & {
-        cookieFile: string;
-    }): Promise<AtfSession>;
     get verified(): boolean;
     get unlockCount(): number;
-    saveCookies(file?: string | undefined): Promise<void>;
     /** Solve a challenge now. Concurrent calls share one attempt. */
     unlock(signal?: AbortSignal): Promise<void>;
     /**

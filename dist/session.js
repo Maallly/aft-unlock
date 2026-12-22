@@ -1,18 +1,28 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { setTimeout as sleep } from "node:timers/promises";
 import { AtfBlockedError, AtfChallengeError, AtfError, AtfUnavailableError } from "./errors.js";
 import { CookieJar } from "./jar.js";
 import { isChallengePage, readChallengeIds, readPowParams, solvePow } from "./pow.js";
 export const DEFAULT_BASE_URL = "https://booru.allthefallen.moe";
 export const DEFAULT_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const sleep = (ms, signal) => new Promise((resolve, reject) => {
+    if (signal?.aborted)
+        return reject(signal.reason);
+    const abort = () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+        signal?.removeEventListener("abort", abort);
+        resolve();
+    }, ms);
+    signal?.addEventListener("abort", abort, { once: true });
+});
 export class AtfSession {
     baseUrl;
     userAgent;
     jar;
     #apiKey;
     #userId;
-    #persistTo;
     #onEvent;
     #waitForDelay;
     #unavailableRetries;
@@ -27,35 +37,17 @@ export class AtfSession {
         this.jar = options.jar ?? new CookieJar({ defaultDomain: new URL(this.baseUrl).hostname });
         this.#apiKey = options.apiKey;
         this.#userId = options.userId;
-        this.#persistTo = options.persistTo;
         this.#onEvent = options.onEvent;
         this.#waitForDelay = options.waitForDelay ?? true;
         this.#unavailableRetries = options.unavailableRetries ?? 4;
         this.#maxUnlocksPerRequest = options.maxUnlocksPerRequest ?? 1;
         this.#maxPowIterations = options.maxPowIterations ?? 50_000_000;
     }
-    /** Constructs a session, reusing an existing jar file when present. */
-    static async open(options) {
-        let text = "";
-        try {
-            text = await readFile(options.cookieFile, "utf8");
-        }
-        catch (err) {
-            if (err.code !== "ENOENT")
-                throw err;
-        }
-        return new AtfSession(text ? { ...options, jar: CookieJar.fromNetscape(text) } : options);
-    }
     get verified() {
         return this.#lastUnlock !== null && this.jar.has(new URL(this.baseUrl));
     }
     get unlockCount() {
         return this.#unlocks;
-    }
-    async saveCookies(file = this.#persistTo) {
-        if (!file)
-            throw new AtfError("no cookie file configured");
-        await writeFile(file, this.jar.toNetscape(), "utf8");
     }
     /** Solve a challenge now. Concurrent calls share one attempt. */
     async unlock(signal) {
@@ -79,7 +71,7 @@ export class AtfSession {
         });
         this.#onEvent?.({ type: "solved", nonce, hash, ms: Date.now() - started });
         if (this.#waitForDelay)
-            await sleep(5000, undefined, signal ? { signal } : {});
+            await sleep(5000, signal);
         const res = await this.#fetch("/", {
             method: "POST",
             headers: {
@@ -97,8 +89,6 @@ export class AtfSession {
         this.#lastUnlock = Date.now();
         this.#unlocks++;
         this.#onEvent?.({ type: "unlocked" });
-        if (this.#persistTo)
-            await this.saveCookies(this.#persistTo);
     }
     async #fetch(path, init, signal) {
         const url = new URL(path, `${this.baseUrl}/`);
@@ -143,7 +133,7 @@ export class AtfSession {
             let res = await this.#fetch(path, init, signal);
             for (let i = 0; res.status === 503 && i < this.#unavailableRetries; i++) {
                 this.#onEvent?.({ type: "retry", status: 503, attempt: i + 1 });
-                await sleep(2000 * (i + 1), undefined, signal ? { signal } : {});
+                await sleep(2000 * (i + 1), signal);
                 res = await this.#fetch(path, init, signal);
             }
             if (res.status === 503)
