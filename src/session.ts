@@ -25,7 +25,7 @@ export interface AtfSessionOptions {
   cookieFile?: string;
   /** Rewrite this file after each successful unlock. */
   persistTo?: string;
-  /** Reproduce the page's cosmetic 5s delay. */
+  /** Wait the page's 5s countdown before submitting; the server answers 401 without it. Default true. */
   waitForDelay?: boolean;
   unavailableRetries?: number;
   maxUnlocksPerRequest?: number;
@@ -58,7 +58,7 @@ export class AtfSession {
     this.#userId = options.userId;
     this.#persistTo = options.persistTo;
     this.#onEvent = options.onEvent;
-    this.#waitForDelay = options.waitForDelay ?? false;
+    this.#waitForDelay = options.waitForDelay ?? true;
     this.#unavailableRetries = options.unavailableRetries ?? 4;
     this.#maxUnlocksPerRequest = options.maxUnlocksPerRequest ?? 1;
     this.#maxPowIterations = options.maxPowIterations ?? 50_000_000;
@@ -154,7 +154,7 @@ export class AtfSession {
       const res = await fetch(url, {
         ...init,
         method,
-        body,
+        body: body ?? null,
         headers,
         redirect: "manual",
         ...(signal ? { signal } : {}),
@@ -232,12 +232,12 @@ export class AtfSession {
       page: String(options.page ?? 1),
       ...this.#auth(),
     });
-    return this.json<{ post: Array<{ id: number; file_url: string; tags: string }> }>(`/post.json?${query}`);
+    return this.json<Array<{ id: number; file_url?: string; tag_string: string }>>(`/posts.json?${query}`);
   }
 
   getPost(id: number) {
-    const query = new URLSearchParams({ id: String(id), ...this.#auth() });
-    return this.json<{ post: { id: number; file_url: string; tags: string } }>(`/post.json?${query}`);
+    const query = new URLSearchParams(this.#auth());
+    return this.json<{ id: number; file_url?: string; tag_string: string }>(`/posts/${id}.json?${query}`);
   }
 }
 

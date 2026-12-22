@@ -12,7 +12,7 @@ logs/
 npm-debug.log*
 
 # Build output
-dist/
+# dist/ is committed: git installs run no build step
 build/
 
 # Test coverage

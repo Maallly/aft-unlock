@@ -38,7 +38,7 @@ export class CookieJar {
   }
 
   #parse(line: string, url: URL): void {
-    const [pair, ...attrs] = line.split(";");
+    const [pair = "", ...attrs] = line.split(";");
     const eq = pair.indexOf("=");
     if (eq < 1) return;
 
@@ -52,7 +52,7 @@ export class CookieJar {
     };
 
     for (const attr of attrs) {
-      const [k, v = ""] = attr.split("=");
+      const [k = "", v = ""] = attr.split("=");
       switch (k.trim().toLowerCase()) {
         case "domain":
           cookie.domain = v.trim().replace(/^\./, "");
@@ -141,7 +141,7 @@ export class CookieJar {
       if (!line || (line.startsWith("#") && !line.startsWith("#HttpOnly_"))) continue;
       const fields = line.replace(/^#HttpOnly_/, "").split("\t");
       if (fields.length < 7) continue;
-      const [domain, , path, secure, expires, name, value] = fields;
+      const [domain = "", , path = "/", secure, expires, name = "", value = ""] = fields;
       jar.#store.set(jar.#id({ domain, path, name }), {
         domain: domain.replace(/^\./, ""),
         path,
