@@ -57,6 +57,7 @@ export class AtfSession {
         return this.#inflight;
     }
     async #doUnlock(signal) {
+        const started = Date.now();
         const page = await this.#fetch("/profile", {}, signal);
         const html = await page.text();
         if (!isChallengePage(html)) {
@@ -64,14 +65,14 @@ export class AtfSession {
             return;
         }
         const ids = readChallengeIds(html);
-        const started = Date.now();
         const { nonce, hash } = solvePow(readPowParams(html), {
             ...(signal ? { signal } : {}),
             maxIterations: this.#maxPowIterations,
         });
         this.#onEvent?.({ type: "solved", nonce, hash, ms: Date.now() - started });
+        // the 5s clock runs from the page load, so the solve time counts toward it
         if (this.#waitForDelay)
-            await sleep(5000, signal);
+            await sleep(Math.max(0, 5000 - (Date.now() - started)), signal);
         const res = await this.#fetch("/", {
             method: "POST",
             headers: {
